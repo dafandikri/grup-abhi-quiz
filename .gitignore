@@ -1,0 +1,5 @@
+.DS_Store
+/[[]LINE[]]*
+/private/
+/node_modules/
+*.log
