@@ -654,28 +654,48 @@ body:has(dialog[open]) { overflow: hidden; }
 #modes-dialog h2 { flex: 1; font-size: 1.2rem; letter-spacing: -.025em; padding-left: .5rem; }
 #modes-dialog .icon-button { background: none; border: 0; border-radius: 50%; }
 #modes-back svg { transform: rotate(180deg); }
-.mode-option {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 1.15rem;
-  min-height: 5rem;
-  border: 0;
-  background: transparent;
-  padding: .85rem .7rem;
-  border-radius: 14px;
-  text-align: left;
-  transition: background .15s;
+#mode-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
 }
-.mode-option .icon { width: 1.45rem; height: 1.45rem; color: var(--lavender); }
-.mode-option strong { display: block; font-weight: 650; }
-.mode-option small { display: block; margin-top: .15rem; color: var(--muted); font-size: .875rem; }
+.mode-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(8rem, 19dvh, 10.5rem);
+  padding: .9rem .3rem 1rem;
+  border: 1px solid #393247;
+  background: #241f31;
+  border-radius: 16px;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transition: border-color .15s, background-color .15s;
+}
+.mode-art {
+  width: 4.5rem;
+  aspect-ratio: 64 / 44;
+  background: url('./assets/modes.svg') 0 0 / 200% 200% no-repeat;
+  margin-bottom: .7rem;
+}
+#choose-chat .mode-art { background-position: 100% 0; }
+#play-mix .mode-art { background-position: 0 100%; }
+#play-pair .mode-art { background-position: 100% 100%; }
+.mode-option strong { font-weight: 680; letter-spacing: -.015em; }
+.mode-option small { margin-top: .2rem; color: var(--muted); font-size: .81rem; }
 #modes-dialog button:focus-visible { outline-offset: -2px; }
 #modes-dialog button { scroll-margin-top: 5rem; }
 @media (hover:hover) {
-  #modes-dialog :is(.mode-option,.icon-button,.set-row):hover { background: #ffffff0b; }
+  #modes-dialog :is(.icon-button,.set-row):hover { background: #ffffff0b; }
+  .mode-option:hover { background: #2e273d; border-color: var(--lavender); }
 }
-.mode-option:active { background: #ffffff12; }
+.mode-option:active { background: #382d4a; border-color: var(--lime); }
+@media (max-height: 500px) and (min-width: 560px) {
+  #modes-dialog:has(#mode-list:not([hidden])) { width: min(42rem, 100%); }
+  #mode-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 #play-chat { width: 100%; margin: .5rem 0 1.2rem; }
 #set-label { color: var(--muted); font-size: .85rem; margin-bottom: .6rem; }
 #set-list .set-row { gap: .6rem; font-size: .92rem; }

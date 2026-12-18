@@ -238,8 +238,8 @@ function renderSets(chat) {
   }));
   $('set-label').textContent = `Pilih set · ${completed}/${count} selesai`;
   $('set-summary').textContent = chat.saved
-    ? `Lanjut set #${chat.item.number} · Ronde ${chat.saved.index + 1}/7`
-    : completed === count ? 'Semua set selesai · Main lagi' : 'Pilih set obrolan favorit lo';
+    ? `Lanjut set #${chat.item.number}`
+    : completed === count ? 'Semua selesai' : `Pilih dari ${count} set`;
 }
 
 function startChat() {
@@ -264,7 +264,7 @@ function showHome(moveFocus = true) {
   $('play-pair').hidden = !chat;
   $('pair-info').textContent = pair && pair.phase !== 'done'
     ? `Lanjut ronde ${pairStatus(chatEdition(deck, pair.number), pair).index + 1}/7`
-    : 'Jawab bergantian sama teman';
+    : '2 pemain';
   $('play-chat').hidden = !chat || deck.setsOnly === true;
   if (chat) $('chat-description').textContent = chat.saved
     ? `Lanjut set #${chat.item.number} · Ronde ${chat.saved.index + 1}/7`
@@ -276,15 +276,15 @@ function showHome(moveFocus = true) {
   if (dailyChat) {
     const progress = savedDaily(dailyChat);
     $('chat-day-status').textContent = progress?.index === dailyChat.questions.length
-      ? scoresFor(dailyChat, progress).reduce((a, b) => a + b, 0) + '/700 · Lihat hasil hari ini'
-      : progress ? `Lanjut ronde ${progress.index + 1}/7 · Tanpa timer` : '7 soal hari ini · Tanpa timer';
+      ? scoresFor(dailyChat, progress).reduce((a, b) => a + b, 0) + '/700 poin'
+      : progress ? `Lanjut ronde ${progress.index + 1}/7` : 'LINE × Discord';
   }
   const complete = saved?.index === item.questions.length;
   const resume = activeMix();
   $('home-edition').textContent = editionLabel(item);
   $('home-date').textContent = dateLabel(item.date);
   $('start-label').textContent = complete ? 'Lihat skorku' : saved ? `Lanjut ronde ${saved.index + 1}` : 'Mulai main';
-  $('mix-description').textContent = resume ? `Lanjut ronde ${resume.saved.index + 1}/7` : '7 soal kejutan';
+  $('mix-description').textContent = resume ? `Lanjut ronde ${resume.saved.index + 1}/7` : '7 soal';
   const results = saved ? scoresFor(item, saved) : [];
   const total = results.reduce((sum, points) => sum + points, 0);
   message('home-status', saved ? total + '/700 poin' : '');

@@ -10,8 +10,8 @@
   <link rel="canonical" href="https://grup-abhi-quiz.dafandikri.dev/">
   <link rel="icon" href="./favicon.png" type="image/png">
   <link rel="preload" href="./assets/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=4">
-  <script type="module" src="./entry.mjs?v=4"></script>
+  <link rel="stylesheet" href="./styles.css?v=5">
+  <script type="module" src="./entry.mjs?v=5"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -226,21 +226,25 @@
       <form method="dialog"><button class="icon-button" aria-label="Tutup"><svg class="icon"><use href="#i-close"/></svg></button></form>
     </header>
     <div id="mode-list">
-      <button class="mode-option" id="play-chat-daily" type="button">
-        <svg class="icon"><use href="#i-clock"/></svg>
-        <span><strong>LINE × Discord</strong><small id="chat-day-status"></small></span>
+      <button class="mode-option" id="play-chat-daily" type="button" aria-description="Tujuh soal LINE dan Discord tanpa timer">
+        <span class="mode-art" aria-hidden="true"></span>
+        <strong>Chat harian</strong>
+        <small id="chat-day-status"></small>
       </button>
-      <button class="mode-option" id="choose-chat" type="button">
-        <svg class="icon"><use href="#i-chat"/></svg>
-        <span><strong>Tebak Chat</strong><small id="set-summary"></small></span>
+      <button class="mode-option" id="choose-chat" type="button" aria-description="Pilih set obrolan atau lanjutkan set terakhir">
+        <span class="mode-art" aria-hidden="true"></span>
+        <strong>Tebak Chat</strong>
+        <small id="set-summary"></small>
       </button>
-      <button class="mode-option" id="play-mix" type="button">
-        <svg class="icon"><use href="#i-shuffle"/></svg>
-        <span><strong id="mix-label">Main acak</strong><small id="mix-description"></small></span>
+      <button class="mode-option" id="play-mix" type="button" aria-description="Tujuh pertanyaan acak">
+        <span class="mode-art" aria-hidden="true"></span>
+        <strong>Main acak</strong>
+        <small id="mix-description"></small>
       </button>
-      <button class="mode-option" id="play-pair" type="button">
-        <svg class="icon"><use href="#i-pair"/></svg>
-        <span><strong>Duel satu HP</strong><small id="pair-info"></small></span>
+      <button class="mode-option" id="play-pair" type="button" aria-description="Dua pemain menjawab bergantian">
+        <span class="mode-art" aria-hidden="true"></span>
+        <strong>Duel satu HP</strong>
+        <small id="pair-info"></small>
       </button>
     </div>
     <div id="set-picker" hidden>
