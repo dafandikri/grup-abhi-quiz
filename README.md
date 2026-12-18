@@ -1,6 +1,8 @@
 # Grup Abhi Quiz
 
-A daily Indonesian trivia game for a friend group. Play a seven-round edition at midnight Jakarta time, or use the archive to revisit the last 30 editions. Progress and results stay in the browser.
+[Play Grup Abhi Quiz](https://grup-abhi-quiz.dafandikri.dev/). Use the invitation code shared in the group to unlock the quiz.
+
+A new seven-round edition opens every day at midnight Jakarta time. The archive holds the last 30 editions. Progress and results stay in the browser.
 
 ## Rules
 
@@ -16,11 +18,17 @@ The initial deck has 53 questions based on a LINE export. Exact answers were sel
 
 The repository is the game code and an AES-GCM encrypted deck. The chat export, plaintext quiz data, and random invitation code are local and Git-ignored. The static site decrypts the deck in the browser with the code. Anyone who receives the code can read the full deck using developer tools. The game needs no login, third-party tracking, or external AI API.
 
-## Development and publishing
+## Local development
 
 With Node.js 22+ run `npm start` and open `http://localhost:4173`. The published encrypted deck works locally with the same invitation. Run `npm test` to verify matching, timing, edition calculation, scoring, and encryption.
 
-To publish a new private deck, put the curated array in `private/deck.json` and run `npm run pack`. It checks each question and writes `public/deck.encrypted.json`. The first pack creates `private/start-date.txt` and a random `private/invite-code.txt` if needed. Keep both files private. Changing question IDs or adding/removing questions can change the deterministic edition schedule. Commit the encrypted output. GitHub Actions tests and publishes only `public/` to GitHub Pages.
+## Publishing
+
+Push to `main` to run the [GitHub Pages workflow](.github/workflows/pages.yml). It runs the tests and publishes `public/` to [grup-abhi-quiz.dafandikri.dev](https://grup-abhi-quiz.dafandikri.dev/). The site and score cards use this address.
+
+GitHub Pages manages HTTPS for the custom domain. Cloudflare DNS points the DNS-only CNAME for `grup-abhi-quiz.dafandikri.dev` to `dafandikri.github.io`. The custom domain is configured in the repository’s [Pages settings](https://github.com/dafandikri/grup-abhi-quiz/settings/pages).
+
+To publish a new private deck, put the curated array in `private/deck.json` and run `npm run pack`. It checks each question and writes `public/deck.encrypted.json`. The first pack creates `private/start-date.txt` and a random `private/invite-code.txt` if needed. Keep both files private. Changing question IDs or adding/removing questions can change the deterministic edition schedule. Commit the encrypted output.
 
 ## OpenKrillion
 

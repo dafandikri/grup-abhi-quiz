@@ -13,6 +13,7 @@ const formatDate = new Intl.DateTimeFormat('id-ID', {
 const namespace = 'grup-abhi-quiz:v1:';
 const inviteKey = namespace + 'invite';
 const page = new URL('./', window.location.href).href;
+const shareUrl = document.querySelector('link[rel="canonical"]').href;
 const scene = createScene($('club-scene'));
 
 let deck;
@@ -382,7 +383,7 @@ $('round-next').addEventListener('click', () => {
   showRound();
 });
 $('share-result').addEventListener('click', async () => {
-  const text = shareText(edition, scoresFor(edition, run), page);
+  const text = shareText(edition, scoresFor(edition, run), shareUrl);
   if (navigator.share) {
     try { await navigator.share({ text }); return; }
     catch (error) { if (error.name === 'AbortError') return; }
