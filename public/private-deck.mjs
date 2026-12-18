@@ -9,10 +9,11 @@ const phrasePattern = new RegExp(`^(?:[${consonants}][${vowels}]){12}$`, 'i');
 export const normalizeInvite = value => String(value).toUpperCase().replace(/[\s\-\u2010-\u2015]/g, '');
 const isLegacy = code => /^[0-9A-F]{24}$/.test(normalizeInvite(code));
 const isPhrase = code => phrasePattern.test(normalizeInvite(code));
-export const validInvite = code => isLegacy(code) || isPhrase(code);
+export const validInvite = code => typeof code === 'string' && /^[A-Z0-9]{8,64}$/.test(normalizeInvite(code));
 
 export function formatInvite(code) {
   const normalized = normalizeInvite(code);
+  if (!isLegacy(code) && !isPhrase(code)) return normalized;
   return normalized.match(isLegacy(code) ? /.{1,4}/g : /.{1,6}/g)?.join('-') ?? '';
 }
 
@@ -49,7 +50,7 @@ async function makeSlot(format, code, deckKey) {
 }
 
 export async function sealDeck(deck, code, legacyCode) {
-  if (!isPhrase(code) || isLegacy(code)) throw new Error('Use a four-word invitation.');
+  if (!validInvite(code) || isLegacy(code)) throw new Error('Use 8–64 letters or digits outside the legacy code format.');
   if (legacyCode !== undefined && !isLegacy(legacyCode)) throw new Error('Invalid legacy invitation.');
   const deckKey = random(32);
   const iv = random(12);

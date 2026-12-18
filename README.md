@@ -22,7 +22,7 @@ The current deck has 96 questions. Each question has an ID, type, category, prom
 
 With the curated array in `private/deck.json`, run `npm run pack`. Packing validates the deck before replacing `public/deck.encrypted.json`. Optional `launchRound` pins are reserved for edition one, with exact rounds in odd slots and rarity rounds in even slots. Adding or removing questions can change the generated lineup. Review the affected editions before publishing.
 
-The packer keeps a generated invitation with four pronounceable chunks in `private/invite-phrase.txt`, creates `private/start-date.txt` when needed, and preserves support for the original invitation if `private/invite-code.txt` is present. Keep those files, the plaintext deck, and the LINE export local. The public bundle encrypts the deck with AES-GCM. Each invitation can unlock the same deck. Access to an invitation means access to the whole deck in the browser.
+Set a custom invitation of 8–64 letters or digits in `private/invite-phrase.txt`. The packer generates a random invitation if absent, creates `private/start-date.txt` when needed, and preserves support for the original invitation if `private/invite-code.txt` is present. Keep those files, the plaintext deck, and the LINE export local. The public bundle encrypts the deck with AES-GCM. Each invitation can unlock the same deck. Access to an invitation means access to the whole deck in the browser.
 
 ## Publishing
 

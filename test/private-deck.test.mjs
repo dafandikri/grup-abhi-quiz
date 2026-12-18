@@ -21,6 +21,13 @@ test('invites use pronounceable chunks, accepting case, spaces and chat hyphens'
   assert.equal(validInvite('example'), false);
 });
 
+test('short custom invites accept spaced and compact spellings', async () => {
+  const envelope = await sealDeck(deck, 'KopiPagi42', legacy);
+  assert.deepEqual(await openDeck(envelope, 'kopi pagi 42'), deck);
+  assert.equal(formatInvite('kopi-pagi-42'), 'KOPIPAGI42');
+  assert.deepEqual(await openDeck(envelope, legacy), deck);
+});
+
 test('both invite formats unwrap one payload and tampered data fails authentication', async () => {
   const envelope = await sealDeck(deck, words, legacy);
   assert.equal(envelope.version, 2);
