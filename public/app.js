@@ -9,30 +9,14 @@ import { formatInvite, normalizeInvite, openDeck, validInvite } from './private-
 
 const $ = id => document.getElementById(id);
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' });
-const babi = new URLSearchParams(location.search).get('group') === 'babi';
-const group = babi ? 'babi' : 'abhi';
-const groupName = babi ? 'Grup Babi' : 'Grup Abhi';
-const namespace = 'grup-' + group + '-quiz:v1:';
-document.body.dataset.group = group;
-$('group-' + group).setAttribute('aria-current', 'page');
-if (babi) {
-  document.title = groupName + ' · Kuis Anak Grup';
-  $('brand').setAttribute('aria-label', groupName + ', lobi');
-  $('brand').querySelector('strong').textContent = 'BABI';
-  $('group-name').textContent = 'BABI';
-  document.querySelector('.site-footer span').textContent = 'Kuis ' + groupName;
-  document.querySelector('#view-access .hero-lede').textContent = 'Seberapa hafal lo sama dunia anak Ilkom?';
-  document.querySelector('#access-guide small').textContent = 'Pilih satu dari empat jawaban.';
-  document.querySelectorAll('.guide-rules > div:not(#chat-rule)').forEach(el => el.hidden = true);
-  $('chat-rule').querySelector('dd').textContent = 'Pilih set, lalu jawab tujuh soal tanpa timer. Ketuk jawaban atau tekan 1–4. Benar dapat 100 poin. Tantang teman setelah selesai.';
-}
+const groupName = 'Grup Abhi';
+const namespace = 'grup-abhi-quiz:v1:';
 const inviteKey = namespace + 'invite';
 const chatKey = namespace + 'chat';
 const mixKey = namespace + 'mix';
 const prefsKey = namespace + 'preferences';
 const dailyKey = item => namespace + (item.kind === 'daily-chat' ? 'chat-day:' : 'run:') + item.date;
-const canonical = document.querySelector('link[rel="canonical"]').href;
-const shareUrl = babi ? new URL('?group=babi', canonical).href : canonical;
+const shareUrl = document.querySelector('link[rel="canonical"]').href;
 const desktopInput = matchMedia('(pointer: fine)');
 const views = ['access', 'home', 'round', 'result', 'archive', 'pair'];
 const demo = {
@@ -56,16 +40,6 @@ const demo = {
     },
   ],
 };
-
-if (babi) {
-  demo.questions = [
-    ['Git', 'Mau nyimpen perubahan lokal jadi satu catatan di riwayat Git. Perintah apa?', 'commit', 'git commit', 'Git commit merekam perubahan yang sudah masuk staging area.'],
-    ['Kampus', 'Di UI, apa julukan bus kuning yang keliling kampus?', 'Bikun', 'Bus kuning', 'Bikun singkatan dari bus kuning.'],
-    ['Debug', 'Salah ketik nama variabel satu huruf. Apa istilah empat huruf untuk salah ketik?', 'Typo', 'Salah ketik', 'Typo sekecil ini bisa bikin satu kelompok begadang.'],
-  ].map(([category, prompt, label, alias, reveal]) => ({
-    category, prompt, reveal, type: 'single', answers: [{ label, aliases: [alias], points: 100 }],
-  }));
-}
 
 let deck;
 let deckRequest;
@@ -141,11 +115,15 @@ function focus(element) {
 
 function setView(next, moveFocus = true) {
   clearTimeout(ticker);
+  if (next !== 'home') $('modes-dialog').close();
   view = next;
   document.body.dataset.screen = next;
+  $('nav-home').textContent = !deck ? 'Kembali' : 'Lobi';
   $('groups').hidden = !['access', 'home'].includes(next);
   for (const name of views) $('view-' + name).hidden = name !== next;
   for (const id of ['nav-home', 'nav-archive', 'lock-game', 'untimed-setting']) $(id).hidden = !deck;
+  $('nav-home').hidden = next === 'home' || next === 'access';
+  $('nav-archive').hidden = !deck || next === 'archive';
   if (deck?.setsOnly) {
     $('nav-archive').hidden = true;
     $('untimed-setting').hidden = true;
@@ -202,7 +180,7 @@ function dateLabel(date) {
 function editionLabel(item) {
   if (item.target !== undefined) return 'DUEL · TARGET ' + item.target;
   if (item.kind === 'daily-chat') return 'LINE × DISCORD #' + item.number;
-  if (item.kind === 'chat') return (babi ? 'GRUP BABI #' : 'TEBAK CHAT #') + item.number;
+  if (item.kind === 'chat') return 'TEBAK CHAT #' + item.number;
   if (item.kind === 'demo') return 'RONDE COBA';
   if (item.kind === 'mix') return 'ACAK #' + item.number;
   return 'EDISI #' + String(item.number).padStart(2, '0');
@@ -281,25 +259,14 @@ function showHome(moveFocus = true) {
   }
   const chat = nextChat();
   renderSets(chat);
-  $('play-pair').hidden = babi || !chat;
+  $('play-pair').hidden = !chat;
   $('pair-info').textContent = pair && pair.phase !== 'done'
     ? `Lanjut ronde ${pairStatus(chatEdition(deck, pair.number), pair).index + 1}/7`
     : 'Dua pemain · Tebak bergantian';
   $('play-chat').hidden = !chat || deck.setsOnly === true;
-  if (deck.setsOnly) {
-    latestDate = today();
-    $('play-mix').hidden = $('open-archive').hidden = true;
-    $('set-picker').open = true;
-    document.querySelector('#view-home .hero-copy .eyebrow').replaceChildren('GRUP BABI · SET #' + chat.item.number);
-    document.querySelector('#view-home .hero-lede').textContent = chat.item.title;
-    $('start-label').textContent = chat.saved ? 'Lanjut ronde ' + (chat.saved.index + 1) : 'Mulai set ini';
-    $('home-date').textContent = '7 ronde · Tanpa timer';
-    message('invite-feedback', '');
-    return setView('home', moveFocus);
-  }
   if (chat) $('chat-description').textContent = chat.saved
     ? `Lanjut set #${chat.item.number} · Ronde ${chat.saved.index + 1}/7`
-    : `Set #${chat.item.number} · ${chat.item.title ?? 'Tebak pengirim & sambung chat'} · Tanpa timer`;
+    : `Set #${chat.item.number} · ${chat.item.title ?? 'Tanpa timer'}`;
   const item = todayEdition();
   const saved = savedDaily(item);
   const dailyChat = dailyChatFor(deck, item.date);
@@ -314,10 +281,15 @@ function showHome(moveFocus = true) {
   const resume = Boolean(activeMix());
   $('home-edition').textContent = editionLabel(item);
   $('home-date').textContent = dateLabel(item.date);
-  $('start-label').textContent = complete ? 'Lihat skorku' : saved ? 'Lanjut edisi hari ini' : 'Mulai edisi hari ini';
+  $('start-label').textContent = complete ? 'Lihat skorku' : saved ? `Lanjut ronde ${saved.index + 1}` : 'Mulai main';
   $('mix-label').textContent = resume ? 'Lanjut mode acak' : 'Main acak';
   $('mix-description').textContent = resume ? 'Lanjut dari ronde terakhir.' : 'Set soal baru setiap main.';
-  message('home-status', complete ? 'Selesai' : '');
+  const results = saved ? scoresFor(item, saved) : [];
+  const total = results.reduce((sum, points) => sum + points, 0);
+  message('home-status', saved ? total + '/700 poin' : '');
+  $('home-steps').hidden = !saved;
+  $('home-steps').replaceChildren(...results.map((score, i) => make('span',
+    'step' + (i < saved.index ? score ? ' solved' : ' passed' : i === saved.index ? ' current' : ''))));
   message('invite-feedback', '');
   setView('home', moveFocus);
 }
@@ -389,6 +361,7 @@ function showRound() {
   const round = currentRound();
   const question = edition.questions[run.index];
   const chat = !!question.choices;
+  document.querySelector('.round-sidebar').open = false;
   $('round-panel').classList.toggle('chat-panel', chat);
   $('answer-form').hidden = chat;
   $('chat-choices').hidden = !chat;
@@ -543,9 +516,9 @@ function renderRound() {
     : 'Satu tebakan. Jawaban benar bernilai 100 poin.';
   $('keyboard-hint').textContent = question.choices ? '1 – 4 pilih · Enter lanjut' : 'Enter kirim / lanjut';
   if (question.choices) {
-    $('round-type').textContent = babi ? 'PILIH SATU' : 'TEBAK CHAT';
+    $('round-type').textContent = 'TEBAK CHAT';
     $('round-side-title').textContent = edition.title ?? 'Ingat chat ini?';
-    $('round-side-detail').textContent = babi ? 'Pilih satu jawaban. Setelah ronde selesai, cek sumbernya bareng teman.' : 'Pilih satu jawaban. Benar dapat 100 poin. Setelah itu, buka cerita di balik chatnya.';
+    $('round-side-detail').textContent = 'Pilih satu jawaban. Benar dapat 100 poin. Setelah itu, buka cerita di balik chatnya.';
   }
   $('round-hint').hidden = !question.clue || !!round.end;
   $('round-clue').textContent = question.clue ?? '';
@@ -566,7 +539,8 @@ function renderRound() {
     if (answer?.tier !== undefined) row.title = RARITY[answer.tier];
     return row;
   });
-  $('round-feedback').replaceChildren(...entries);
+  // The reveal already contains the answer and points for a single guess.
+  $('round-feedback').replaceChildren(...(round.end && !rank && points ? [] : entries));
   $('round-reveal').dataset.outcome = points ? 'hit' : 'miss';
   $('round-reveal').replaceChildren(...(round.end ? revealFor(question, round, points) : []));
 }
@@ -641,7 +615,7 @@ function showResult() {
 
 function loadEnvelope() {
   if (!deckRequest) {
-    deckRequest = fetch(new URL(babi ? './babi.encrypted.json' : './deck.encrypted.json', import.meta.url), { cache: 'no-cache' })
+    deckRequest = fetch(new URL('./deck.encrypted.json', import.meta.url), { cache: 'no-cache' })
       .then(response => {
         if (!response.ok) throw new Error('Deck unavailable');
         return response.json();
@@ -725,11 +699,8 @@ $('access-form').addEventListener('submit', event => {
   try {
     const link = new URL(value);
     code = new URLSearchParams(link.hash.slice(1)).get('undangan') || value;
-    if (code !== value && (link.searchParams.get('group') === 'babi') !== babi && validInvite(code)) {
-      const destination = new URL(location.pathname, location.origin);
-      if (!babi) destination.searchParams.set('group', 'babi');
-      destination.hash = new URLSearchParams({ undangan: code });
-      location.assign(destination);
+    if (code !== value && link.searchParams.get('group') === 'babi' && validInvite(code)) {
+      location.assign('?group=babi');
       return;
     }
   } catch {
@@ -741,10 +712,8 @@ $('invite-code').addEventListener('input', () => {
   $('invite-code').removeAttribute('aria-invalid');
   message('access-error', '');
 });
-$('jump-invite').addEventListener('click', accessForm);
 $('play-demo').addEventListener('click', () => enter(demo));
 $('start-game').addEventListener('click', () => {
-  if (deck.setsOnly) return startChat();
   const item = todayEdition();
   enter(item, savedDaily(item));
 });
@@ -881,7 +850,12 @@ $('replay-result').addEventListener('click', () => {
   startMix();
 });
 for (const id of ['brand', 'nav-home', 'result-home', 'archive-back']) $(id).addEventListener('click', () => showHome());
-for (const id of ['nav-archive', 'open-archive']) $(id).addEventListener('click', () => showArchive());
+$('open-modes').addEventListener('click', () => {
+  const menu = $('modes-dialog');
+  menu.showModal();
+  menu.scrollTop = 0;
+});
+$('nav-archive').addEventListener('click', () => showArchive());
 for (const id of ['access-guide', 'home-guide']) $(id).addEventListener('click', () => $('guide-dialog').showModal());
 $('open-settings').addEventListener('click', () => {
   const state = view === 'round' ? clock(currentRound()) : null;
