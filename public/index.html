@@ -1,13 +1,12 @@
 <!doctype html>
-<!-- Stage and view structure adapted from OpenKrillion's src/html.mjs (MIT). -->
 <html lang="id">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#050a14">
+  <meta name="theme-color" content="#100d17">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="description" content="Kuis harian buat teman-teman Grup Abhi. Tebak apa yang pernah mampir di chat.">
-  <title>Grup Abhi · Kuis Harian</title>
+  <meta name="description" content="Kuis Grup Abhi. Tujuh ronde dari arsip chat dan lelucon yang masih hidup.">
+  <title>Grup Abhi · Kuis Anak Grup</title>
   <link rel="canonical" href="https://grup-abhi-quiz.dafandikri.dev/">
   <link rel="icon" href="./favicon.png" type="image/png">
   <link rel="preload" href="./assets/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,135 +14,236 @@
   <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <main id="game" aria-label="Kuis harian Grup Abhi">
-    <canvas id="club-scene" class="scene" aria-hidden="true"></canvas>
-    <div class="vignette" aria-hidden="true"></div>
-    <div class="crt" aria-hidden="true"></div>
-    <p id="app-error" class="error stage-error" role="alert" hidden></p>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4zM8 10h.01M12 10h.01M16 10h.01"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h3c4 0 6 10 10 10h3m-4-4 4 4-4 4M4 17h3c1.4 0 2.5-1.2 3.5-2.8M14 9.4C15 8 16 7 17 7h3m-4-4 4 4-4 4"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><path d="M4 9h16v11H4zM3 4h18v5H3zM10 13h4"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h9m4 0h3M4 12h3m4 0h9M4 18h9m4 0h3M13 4v4m-6 2v4m6 2v4"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zm13 1 5 5m0-5-5 5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path d="M14 8a5 5 0 1 1-9.4 2.4L13 19h3v-3h3v-3l-4.6-4.6zM8 8h.01"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-light" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m3 4 18 8-18 8 4-8zm4 8h14"/></symbol>
+  </svg>
 
-    <details id="app-nav" class="stage-menu" hidden>
-      <summary class="square menu-btn" aria-label="Menu kuis">☰</summary>
-      <div class="panel menu-sheet">
-        <h2>Menu</h2>
-        <nav class="menu-nav" aria-label="Menu kuis">
-          <button id="nav-home" type="button" data-view="home">↓ Kuis hari ini</button>
-          <button id="nav-archive" type="button" data-view="archive">⟲ Arsip</button>
-          <button id="lock-game" type="button">× Kunci kuis di tab ini</button>
-        </nav>
-      </div>
-    </details>
+  <header class="site-header shell">
+    <button id="brand" class="brand" type="button" aria-label="Grup Abhi, lobi">
+      <span class="brand-icon"><svg class="icon"><use href="#i-chat"/></svg></span>
+      <span>GRUP <strong>ABHI</strong></span>
+    </button>
+    <nav class="top-nav" aria-label="Navigasi">
+      <button class="nav-button" id="nav-home" type="button" hidden>Lobi</button>
+      <button class="nav-button" id="nav-archive" type="button" hidden>Arsip</button>
+      <button class="icon-button" id="toggle-audio" type="button" aria-label="Suara" aria-pressed="true">
+        <svg class="icon"><use id="audio-icon" href="#i-volume"/></svg>
+      </button>
+      <button class="icon-button" id="open-settings" type="button" aria-label="Pengaturan">
+        <svg class="icon"><use href="#i-settings"/></svg>
+      </button>
+    </nav>
+  </header>
 
-    <section id="view-access" class="stage-view" aria-labelledby="access-title">
-      <header class="hero">
-        <div class="group-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <h1 id="access-title" aria-label="Grup Abhi">
-          <span class="hero-word" aria-hidden="true"><span style="--letter:0">G</span><span style="--letter:1">R</span><span style="--letter:2">U</span><span style="--letter:3">P</span> <span style="--letter:4">A</span><span style="--letter:5">B</span><span style="--letter:6">H</span><span style="--letter:7">I</span></span>
-        </h1>
-        <p class="subline">7 ronde · 25 detik per ronde</p>
-      </header>
-      <div class="intro access-intro">
-        <details class="how-to">
-          <summary>CARA MAIN</summary>
-          <ul>
-            <li>Ronde fakta: satu tebakan. Jawaban benar dapat 100 poin.</li>
-            <li>Ronde langka: maksimal tiga tebakan. Poin tebakan tertinggi yang dihitung.</li>
-            <li>Kuis baru setiap tengah malam WIB.</li>
-          </ul>
-        </details>
-        <form id="access-form" class="invite-form">
-          <label for="invite-code">Kode undangan</label>
-          <div class="input-wrap"><input id="invite-code" name="invite" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="access-error"></div>
-          <p id="access-error" class="error" role="status" hidden></p>
-          <button class="begin-btn" type="submit">Masuk</button>
-        </form>
-      </div>
-    </section>
-
-    <section id="view-home" class="stage-view" aria-labelledby="home-title" hidden>
-      <header class="hero">
-        <div class="group-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <h1 id="home-title" aria-label="Grup Abhi">
-          <span class="hero-word" aria-hidden="true"><span style="--letter:0">G</span><span style="--letter:1">R</span><span style="--letter:2">U</span><span style="--letter:3">P</span> <span style="--letter:4">A</span><span style="--letter:5">B</span><span style="--letter:6">H</span><span style="--letter:7">I</span></span>
-        </h1>
-        <p class="subline">7 ronde · 25 detik per ronde</p>
-      </header>
-      <div class="intro">
-        <details class="how-to">
-          <summary>CARA MAIN</summary>
-          <ul>
-            <li>Ronde fakta: satu tebakan. Jawaban benar dapat 100 poin.</li>
-            <li>Ronde langka: maksimal tiga tebakan. Poin tebakan tertinggi yang dihitung.</li>
-            <li>Kuis baru setiap tengah malam WIB.</li>
-          </ul>
-        </details>
-        <div id="home-status" class="intro-links" role="status"></div>
-        <button id="start-game" class="begin-btn" type="button">Gas!</button>
-        <div class="intro-meta">
-          <div class="intro-edition"><strong id="home-edition"></strong><span id="home-date"></span></div>
-          <nav aria-label="Edisi lain"><button id="open-archive" type="button">ARSIP ⟲</button></nav>
+  <main id="game" class="shell">
+    <noscript><p class="error">Aktifkan JavaScript untuk main.</p></noscript>
+    <section id="view-access" aria-labelledby="access-title">
+      <div class="lobby-hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="signal"></span> KUIS ANAK GRUP</p>
+          <h1 class="display" id="access-title">GRUP<br><em>ABHI<span>.</span></em></h1>
+          <p class="hero-lede">Seberapa hafal lo sama isi chat?</p>
+          <button class="button button-primary" id="jump-invite" type="button">
+            Masuk pakai kode <svg class="icon"><use href="#i-arrow"/></svg>
+          </button>
+          <button class="button button-ghost hero-secondary" id="play-demo" type="button">
+            <svg class="icon"><use href="#i-play"/></svg> Coba 3 ronde
+          </button>
         </div>
       </div>
-    </section>
 
-    <section id="view-round" class="stage-view" aria-labelledby="round-prompt" hidden>
-      <div class="hud" aria-label="Kemajuan kuis">
-        <div class="hud-pod pixel-frame"><span>EDISI</span><strong id="round-edition"></strong></div>
-        <div class="round-progress"><div id="round-dots" aria-hidden="true"><div id="round-steps"></div></div><span id="round-progress"></span></div>
-        <div class="hud-pod pixel-frame"><span>SKOR</span><strong id="round-score">0</strong></div>
-      </div>
-      <div id="round-panel" class="stage-round">
-        <section class="prompt-card pixel-frame" aria-labelledby="round-prompt">
-          <h2 id="round-prompt" tabindex="-1"></h2>
-          <p id="round-category" class="round-category"></p>
-          <p id="round-clue" class="round-clue" hidden></p>
-          <p id="round-rule" class="hint"></p>
-        </section>
-        <div class="answer-dock">
-          <div id="round-ready" class="preview-label pixel-frame" hidden>WAKTU BACA <strong id="round-ready-count" role="timer">3</strong> DTK</div>
-          <div id="round-feedback" class="round-feedback" aria-live="polite"></div>
-          <div id="round-reveal" class="round-reveal" aria-live="polite" hidden></div>
-          <form id="answer-form" autocomplete="off">
-            <div class="timer" aria-label="Detik tersisa"><span id="round-timer" role="timer">25</span></div>
-            <div class="input-wrap">
-              <label class="sr-only" for="answer-input">Jawabanmu</label>
-              <input id="answer-input" name="answer" type="text" placeholder="Jawaban…" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" aria-describedby="round-rule" required>
-              <progress id="round-timer-track" max="25" value="25" aria-label="Detik tersisa"></progress>
-            </div>
-            <button id="answer-submit" type="submit">TEBAK</button>
-          </form>
-          <div class="round-actions">
-            <button id="round-skip" class="text-button" type="button">Lewati ronde →</button>
-            <button id="round-next" class="next-btn" type="button" hidden>RONDE BERIKUTNYA ▼</button>
+      <div class="gate-grid">
+        <div class="panel invite-card" id="invite-card">
+          <div class="tile-icon"><svg class="icon"><use href="#i-key"/></svg></div>
+          <div class="gate-content">
+            <h2>Kode undangan</h2>
+            <form id="access-form" aria-describedby="invite-hint access-error">
+              <label class="sr-only" for="invite-code">Kode undangan</label>
+              <div class="input-row">
+                <input id="invite-code" type="text" placeholder="Ketik atau tempel kode" autocapitalize="characters"
+                  autocomplete="off" spellcheck="false" maxlength="140" enterkeyhint="go" required aria-describedby="invite-hint access-error">
+                <button class="button button-primary" id="unlock-button" type="submit">Masuk</button>
+              </div>
+              <p class="field-hint" id="invite-hint">Spasi dan tanda hubung boleh diabaikan.</p>
+              <p id="access-error" class="error" role="alert" hidden></p>
+            </form>
           </div>
         </div>
+        <button class="panel mode-card" id="access-guide" type="button">
+          <span class="tile-icon tile-violet"><svg class="icon"><use href="#i-light"/></svg></span>
+          <span class="mode-copy"><strong>Cara main</strong><small>Tebak tepat. Cari jawaban langka.</small></span>
+          <svg class="icon mode-arrow"><use href="#i-arrow"/></svg>
+        </button>
       </div>
     </section>
 
-    <section id="view-result" class="results" aria-labelledby="result-title" hidden>
-      <header class="result-header"><span class="result-brand">GRUP ABHI</span><span id="result-edition"></span></header>
-      <h1 id="result-title" class="rule">HASIL KUIS</h1>
-      <div class="result-score"><strong id="result-score"></strong><span id="result-max"></span></div>
-      <p id="result-band" class="result-band"></p>
-      <h2 class="rule">RINGKASAN RONDE</h2>
-      <div id="result-rounds" class="dive-chart"></div>
-      <div class="share-actions"><button id="share-result" class="quiet" type="button">Bagikan hasil ↗</button></div>
-      <p id="share-feedback" class="muted" role="status" hidden></p>
-      <h2 id="results-answers" class="rule">KUNCI JAWABAN</h2>
-      <div id="result-review" class="answer-review" aria-labelledby="results-answers"></div>
-      <div class="actions">
-        <button id="result-home" class="quiet" type="button" data-view="home">← Hari ini</button>
-        <button id="result-archive" class="quiet" type="button" data-view="archive">Arsip ⟲</button>
+    <section id="view-home" aria-labelledby="home-title" hidden>
+      <div class="lobby-hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="signal"></span> KUIS HARIAN <span class="line-mark"></span> <span id="home-edition"></span></p>
+          <h1 class="display" id="home-title">MAIN<br><em>YUK<span>.</span></em></h1>
+          <p class="hero-lede">Tujuh ronde dari arsip chat kita.</p>
+          <button class="button button-primary" id="start-game" type="button">
+            <span id="start-label">Mulai edisi hari ini</span> <svg class="icon"><use href="#i-arrow"/></svg>
+          </button>
+          <div class="hero-meta"><svg class="icon"><use href="#i-clock"/></svg><span id="home-date"></span><span id="home-status" hidden></span></div>
+        </div>
+      </div>
+      <div class="mode-grid">
+        <button class="panel mode-card" id="play-mix" type="button">
+          <span class="tile-icon tile-violet"><svg class="icon"><use href="#i-shuffle"/></svg></span>
+          <span class="mode-copy"><strong id="mix-label">Main acak</strong><small id="mix-description">Set soal baru setiap main.</small></span>
+          <svg class="icon mode-arrow"><use href="#i-arrow"/></svg>
+        </button>
+        <button class="panel mode-card" id="open-archive" type="button">
+          <span class="tile-icon tile-gold"><svg class="icon"><use href="#i-archive"/></svg></span>
+          <span class="mode-copy"><strong>Arsip edisi</strong><small>Kejar kuis yang kelewat.</small></span>
+          <svg class="icon mode-arrow"><use href="#i-arrow"/></svg>
+        </button>
+      </div>
+      <div class="home-foot">
+        <button class="button button-ghost" id="home-guide" type="button">Cara main</button>
+        <button class="button button-ghost" id="invite-link" type="button">Bagikan undangan</button>
+        <span id="invite-feedback" role="status" hidden></span>
       </div>
     </section>
 
-    <section id="view-archive" class="results" aria-labelledby="archive-title" hidden>
-      <header class="result-header"><span class="result-brand">GRUP ABHI</span></header>
-      <h1 id="archive-title" class="rule">ARSIP KUIS</h1>
-      <div id="archive-list" class="archive-list"></div>
-      <div class="actions"><button id="archive-back" class="quiet" type="button" data-view="home">← Hari ini</button></div>
+    <section id="view-round" class="round-shell" aria-labelledby="round-prompt" hidden>
+      <div class="round-top">
+        <div class="round-progress">
+          <div class="round-labels"><span class="eyebrow" id="round-edition"></span><span id="round-progress"></span></div>
+          <div id="round-steps" class="steps" aria-hidden="true"></div>
+        </div>
+        <div class="round-score"><span>SKOR</span><strong id="round-score">0</strong></div>
+      </div>
+      <div class="round-layout">
+        <div class="play-column">
+          <article class="panel prompt-card" id="round-panel">
+            <div class="question-meta">
+              <span class="category" id="round-category"></span>
+              <span class="round-kind" id="round-type"></span>
+            </div>
+            <h1 id="round-prompt" tabindex="-1"></h1>
+            <div class="clue-row">
+              <button id="round-hint" class="button button-ghost" type="button" aria-expanded="false" aria-controls="round-clue">
+                <svg class="icon"><use href="#i-light"/></svg> Petunjuk
+              </button>
+              <p id="round-clue" hidden></p>
+            </div>
+            <div class="timer-wrap" id="round-clock">
+              <span class="timer-value"><svg class="icon"><use href="#i-clock"/></svg><span id="round-timer"></span></span>
+              <progress id="round-timer-track" max="25" value="25" aria-label="Sisa waktu"></progress>
+              <span id="round-clock-caption"></span>
+            </div>
+          </article>
+          <div id="round-feedback" class="feedback-list" aria-label="Tebakan ronde ini"></div>
+          <p id="answer-error" class="error" role="status" hidden></p>
+          <div id="play-controls">
+            <form id="answer-form" class="input-row">
+              <label for="answer-input" class="sr-only">Jawaban lo</label>
+              <input type="text" id="answer-input" placeholder="Ketik jawaban lo…" autocomplete="off" autocorrect="off"
+                autocapitalize="none" spellcheck="false" maxlength="120" enterkeyhint="send" aria-describedby="answer-error">
+              <button class="button button-primary" id="answer-submit" type="submit">Tebak <svg class="icon"><use href="#i-send"/></svg></button>
+            </form>
+            <div class="round-actions">
+              <span id="round-attempts"></span>
+              <button class="button button-ghost" id="round-skip" type="button">Akiri ronde <svg class="icon"><use href="#i-arrow"/></svg></button>
+            </div>
+            <details id="round-candidates" class="candidate-picker" hidden>
+              <summary>Lihat pilihan yang dinilai</summary>
+              <div id="candidate-options" class="candidate-options"></div>
+            </details>
+          </div>
+          <div id="round-reveal" class="panel reveal" hidden></div>
+          <button class="button button-primary next-button" id="round-next" type="button" hidden>
+            <span id="round-next-label">Ronde berikutnya</span><svg class="icon"><use href="#i-arrow"/></svg>
+          </button>
+          <span class="sr-only" id="round-announcement" role="status" aria-live="polite"></span>
+        </div>
+        <aside class="round-sidebar panel" aria-label="Aturan ronde">
+          <span class="tile-icon tile-violet"><svg class="icon"><use href="#i-light"/></svg></span>
+          <h2 id="round-side-title"></h2>
+          <p id="round-side-detail"></p>
+          <div class="keyboard-hint"><kbd>Enter</kbd> kirim / lanjut</div>
+        </aside>
+      </div>
     </section>
 
-    <noscript><p class="noscript">Aktifkan JavaScript untuk main kuis.</p></noscript>
+    <section id="view-result" class="inner-shell" aria-labelledby="result-title" hidden>
+      <div class="panel scorecard">
+        <p class="eyebrow" id="result-edition"></p>
+        <h1 id="result-title">Hasil main</h1>
+        <div class="big-score"><strong id="result-score"></strong><span id="result-max"></span></div>
+        <p class="result-band" id="result-band"></p>
+        <div class="score-grid" id="result-rounds" aria-label="Skor per ronde"></div>
+        <div class="result-actions">
+          <button id="replay-result" class="button button-primary" type="button">
+            <svg class="icon"><use href="#i-shuffle"/></svg><span id="replay-label">Main soal baru</span>
+          </button>
+          <button id="share-result" class="button button-secondary" type="button">Bagikan skor</button>
+          <button id="result-home" class="button button-ghost" type="button">Ke lobi</button>
+        </div>
+        <p id="share-feedback" role="status" hidden></p>
+      </div>
+      <div class="review-section">
+        <h2>Bedah jawaban</h2>
+        <div id="result-review" class="review-list"></div>
+      </div>
+    </section>
+
+    <section id="view-archive" class="inner-shell" aria-labelledby="archive-title" hidden>
+      <header class="page-heading">
+        <p class="eyebrow"><svg class="icon"><use href="#i-archive"/></svg> EDISI SEBELUMNYA</p>
+        <h1 id="archive-title">Arsip kuis</h1>
+        <p>Edisi terbaru selalu ada di lobi. Di sini ada 30 edisi sebelumnya.</p>
+      </header>
+      <div id="archive-list" class="review-list"></div>
+      <button class="button button-secondary" id="archive-back" type="button">Ke lobi</button>
+    </section>
   </main>
+
+  <dialog id="guide-dialog" class="dialog" aria-labelledby="guide-title">
+    <header class="dialog-header"><h2 id="guide-title">Cara main</h2>
+      <form method="dialog"><button class="icon-button" aria-label="Tutup"><svg class="icon"><use href="#i-close"/></svg></button></form>
+    </header>
+    <dl class="guide-rules">
+      <div><dt>Tebak tepat</dt><dd>Satu kesempatan. Jawaban benar dapat 100 poin.</dd></div>
+      <div><dt>Cari yang langka</dt><dd>Ambil sampai tiga tebakan. Poin tertinggi yang dihitung. Jawaban yang jarang disebut biasanya lebih mahal.</dd></div>
+      <div><dt>Pilih ritme lo</dt><dd>Edisi harian punya 25 detik per ronde. Mode acak bisa dimainkan tanpa waktu lewat pengaturan.</dd></div>
+    </dl>
+  </dialog>
+
+  <dialog id="settings-dialog" class="dialog" aria-labelledby="settings-title">
+    <header class="dialog-header"><h2 id="settings-title">Pengaturan</h2>
+      <form method="dialog"><button class="icon-button" aria-label="Tutup"><svg class="icon"><use href="#i-close"/></svg></button></form>
+    </header>
+    <label class="setting"><span><strong>Musik</strong><small>Beat arcade selama ronde.</small></span><input id="pref-music" type="checkbox"></label>
+    <label class="setting"><span><strong>Efek suara</strong><small>Bunyi jawaban, hitung mundur, dan hasil.</small></span><input id="pref-effects" type="checkbox"></label>
+    <label class="setting" id="untimed-setting" hidden><span><strong>Acak tanpa timer</strong><small>Berlaku mulai ronde berikutnya.</small></span><input id="pref-untimed" type="checkbox"></label>
+    <p id="settings-clock-note" class="field-hint" hidden>Waktu ronde tetap berjalan saat pengaturan terbuka.</p>
+    <button id="lock-game" class="button button-secondary" type="button" hidden>Kunci kuis di tab ini</button>
+  </dialog>
+
+  <dialog id="copy-dialog" class="dialog" aria-labelledby="copy-title">
+    <header class="dialog-header"><h2 id="copy-title">Salin untuk dibagikan</h2>
+      <form method="dialog"><button class="icon-button" aria-label="Tutup"><svg class="icon"><use href="#i-close"/></svg></button></form>
+    </header>
+    <label for="copy-text" class="sr-only">Teks untuk disalin</label>
+    <textarea id="copy-text" rows="5" readonly></textarea>
+  </dialog>
+
+  <footer class="shell site-footer"><span>Kuis Grup Abhi</span><span>Jakarta · WIB</span></footer>
 </body>
 </html>

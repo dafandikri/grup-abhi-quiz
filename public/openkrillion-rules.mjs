@@ -11,41 +11,65 @@ export const normalize = value => String(value).normalize('NFKD')
 export function distance(a, b, limit = Infinity) {
   if (Math.abs(a.length - b.length) > limit) return limit + 1;
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  let previous;
   for (let i = 1; i <= a.length; i++) {
     const next = [i];
     for (let j = 1; j <= b.length; j++) {
       next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        next[j] = Math.min(next[j], previous[j - 2] + 1);
+      }
     }
     if (Math.min(...next) > limit) return limit + 1;
+    previous = row;
     row = next;
   }
   return row[b.length];
 }
 
-export function matchAnswer(input, answers) {
-  const key = normalize(input);
-  if (!key || key.length > 120) return null;
+const digitGroups = key => key.match(/\d+/g)?.join('|') ?? '';
 
-  const entries = answers.flatMap(answer => [answer.label, ...answer.aliases]
-    .map(word => ({ key: normalize(word), answer })));
-  const exact = entries.find(entry => entry.key === key);
-  if (exact) return { answer: exact.answer, correction: false };
-
-  const allowance = key.length < 5 ? 0 : key.length < 8 ? 1 : 2;
-  if (!allowance) return null;
-
-  // Collapse aliases before checking ties so a typo shared between two answers
-  // is rejected even when one of those answers has multiple similar aliases.
-  const candidates = new Map();
-  for (const entry of entries) {
-    const difference = distance(key, entry.key, allowance);
-    if (difference <= allowance && difference < (candidates.get(entry.answer) ?? Infinity)) {
-      candidates.set(entry.answer, difference);
+export function createAnswerMatcher(answers) {
+  const exact = new Map();
+  for (const answer of answers) {
+    for (const word of [answer.label, ...answer.aliases]) {
+      const key = normalize(word);
+      if (!exact.has(key)) exact.set(key, answer);
     }
   }
-  const [best, other] = [...candidates.entries()].sort((a, b) => a[1] - b[1]);
-  if (!best || other?.[1] === best[1]) return null;
-  return { answer: best[0], correction: true };
+  const fuzzy = [...exact]
+    .filter(([key]) => key.length >= 5 && /[a-z]/.test(key))
+    .map(([key, answer]) => ({ key, answer, digits: digitGroups(key) }));
+
+  return input => {
+    const key = normalize(input);
+    if (!key || key.length > 120) return null;
+    if (exact.has(key)) return { answer: exact.get(key), correction: false };
+    if (key.length < 5 || !/[a-z]/.test(key)) return null;
+
+    const digits = digitGroups(key);
+    let best = null;
+    let bestDistance = Infinity;
+    let tied = false;
+    for (const entry of fuzzy) {
+      if (entry.digits !== digits) continue;
+      const allowance = Math.min(key.length, entry.key.length) < 10 ? 1 : 2;
+      const difference = distance(key, entry.key, allowance);
+      if (difference > allowance || difference > bestDistance) continue;
+      if (difference < bestDistance) {
+        best = entry.answer;
+        bestDistance = difference;
+        tied = false;
+      } else if (entry.answer !== best) {
+        tied = true;
+      }
+    }
+    return best && !tied ? { answer: best, correction: true } : null;
+  };
+}
+
+export function matchAnswer(input, answers) {
+  return createAnswerMatcher(answers)(input);
 }
 
 // OpenKrillion's score bands, with local result labels.

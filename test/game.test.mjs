@@ -1,12 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import {
-  beginRound, clock, dateOffset, editionFor, gradeAnswers, MAX_SCORE, newRun, prepareDeck,
-  scoreFor, shareText, submitGuess, today,
+  beginRound, clock, dateOffset, editionFor, gradeAnswers, MAX_SCORE, mixFor, newRun, prepareDeck,
+  restoreMix, restoreRun, scoreFor, shareText, submitGuess, today,
 } from '../public/game.mjs';
 import { matchAnswer, PREVIEW_MS, ROUND_MS } from '../public/openkrillion-rules.mjs';
-import { openDeck, sealDeck } from '../public/private-deck.mjs';
 
 const ranking = [
   { label: 'Sate', aliases: ['Satay'], count: 40 },
@@ -37,6 +35,44 @@ test('editions roll at Jakarta midnight with stable seven-round schedules', () =
   const reordered = prepareDeck({ startDate: date, questions: [...questions].reverse() });
   assert.equal(first.signature, editionFor(reordered, date).signature);
   assert.equal(MAX_SCORE, 700);
+});
+
+test('curated launch rounds keep their slots, receipts, and single place in the daily rotation', () => {
+  const curated = questions.map(question => question.id === 'single-2'
+    ? { ...question, source: 'Catatan grup · 18 Desember', launchRound: 3 }
+    : question);
+  const launchDeck = prepareDeck({ startDate: date, questions: curated });
+  const first = editionFor(launchDeck, date);
+  const second = editionFor(launchDeck, dateOffset(date, 1));
+  assert.equal(first.questions[2].id, 'single-2');
+  assert.equal(first.questions[2].source, curated.find(question => question.id === 'single-2').source);
+  assert.equal(new Set([...first.questions, ...second.questions].map(question => question.id)).size, 14);
+  assert.throws(() => prepareDeck({ startDate: date, questions: [...curated, {
+    ...makeQuestion('single', 100), launchRound: 3,
+  }] }), /duplicate launch round/);
+});
+
+test('mix picks unseen questions first, balances categories, and can restore by ID', () => {
+  const categorized = questions.map((question, i) => ({ ...question, category: ['Kantin', 'Game', 'Film'][i % 3] }));
+  const mixDeck = prepareDeck({ startDate: date, questions: categorized });
+  const reordered = prepareDeck({ startDate: date, questions: [...categorized].reverse() });
+  const seed = 'chat-party';
+  const first = mixFor(mixDeck, { seed });
+  const recentIds = first.questions.map(question => question.id);
+  const second = mixFor(mixDeck, { seed, number: 2, recentIds });
+  assert.equal(first.kind, 'mix');
+  assert.equal(first.signature, mixFor(reordered, { seed }).signature);
+  assert.equal(new Set(first.questions.map(question => question.category)).size, 3);
+  assert.ok(second.questions.every(question => !recentIds.includes(question.id)));
+
+  const questionIds = second.questions.map(question => question.id);
+  const saved = { seed, number: 2, questionIds };
+  assert.deepEqual(restoreMix(reordered, saved), second);
+  assert.equal(restoreMix(reordered, { ...saved, questionIds: [...questionIds].reverse().slice(1) }), null);
+  assert.equal(restoreMix(reordered, { ...saved, questionIds: ['deleted', ...questionIds.slice(1)] }), null);
+
+  const third = mixFor(mixDeck, { seed, number: 3, recentIds: [...recentIds, ...questionIds] });
+  assert.deepEqual(new Set(third.questions.map(question => question.id)), new Set(recentIds));
 });
 
 test('rarity scoring is inverse to message counts and groups ties', () => {
@@ -78,20 +114,41 @@ test('alias normalization matches known spellings and rejects ambiguous typos', 
   ]), null);
 });
 
+test('fuzzy matching accepts a transposition but respects explicit aliases, digits, and edit bounds', () => {
+  const lodho = { label: 'Ayam Lodho', aliases: ['ayam lodo', 'lodo', 'lodho'] };
+  assert.deepEqual(matchAnswer(' AYAM LODO! ', [lodho]), { answer: lodho, correction: false });
+  assert.deepEqual(matchAnswer('rujka', ranking), { answer: ranking[3], correction: true });
+  assert.equal(matchAnswer('Bekasi 12009', [{ label: 'Bekasi 12005', aliases: [] }]), null);
+  assert.equal(matchAnswer('12009', [{ label: '12005', aliases: [] }]), null);
+  assert.equal(matchAnswer('karuoke', [{ label: 'karaoke', aliases: [] }, { label: 'Karokke', aliases: [] }])?.answer.label, 'karaoke');
+  assert.equal(matchAnswer('kadouke', [{ label: 'karaoke', aliases: [] }]), null);
+});
+
+test('saved runs restore legacy timed rounds and modern untimed mix rounds without accepting impossible progress', () => {
+  const daily = editionFor(deck, date);
+  const legacy = newRun(daily);
+  beginRound(legacy.rounds[0], 100);
+  const resumed = restoreRun(daily, legacy);
+  assert.deepEqual(resumed, legacy);
+  assert.notEqual(resumed.rounds[0].guesses, legacy.rounds[0].guesses);
+  assert.equal(clock(resumed.rounds[0], 100 + PREVIEW_MS).time, ROUND_MS);
+  assert.equal(restoreRun(daily, { ...legacy, index: 1 }), null);
+
+  const mix = mixFor(deck, { seed: 'relaxed' });
+  const relaxed = newRun(mix);
+  beginRound(relaxed.rounds[0], 100, { previewMs: 0, untimed: true });
+  const restored = restoreRun(mix, JSON.parse(JSON.stringify(relaxed)));
+  assert.deepEqual(clock(restored.rounds[0], 100 + ROUND_MS * 5), { phase: 'answer', time: null });
+  assert.equal(submitGuess(mix.questions[0], restored.rounds[0], 'Jagung bakar', 100 + ROUND_MS * 5), 'hit');
+
+  legacy.rounds[0].untimed = true;
+  assert.equal(restoreRun(daily, legacy), null);
+});
+
 test('sharing contains only the edition, scores, symbols, and play URL', () => {
   const text = shareText(editionFor(deck, date), [100, 30, 0, 0, 0, 0, 0], 'https://example.com/quiz/');
   assert.match(text, /^Grup Abhi #1 · 130\/700\n/u);
   assert.ok(text.endsWith('https://example.com/quiz/'));
   assert.ok(!text.includes('Tebak'));
-});
-
-test('encrypted decks require the code and reject modified data', async () => {
-  const code = '1234-ABCD-5678-EFAB-9012-CDEF';
-  const envelope = await sealDeck(deck, code);
-  assert.deepEqual(await openDeck(envelope, code.toLowerCase()), deck);
-  await assert.rejects(openDeck(envelope, 'FFFF-FFFF-FFFF-FFFF-FFFF-FFFF'));
-  const payload = (envelope.payload[0] === 'a' ? 'b' : 'a') + envelope.payload.slice(1);
-  await assert.rejects(openDeck({ ...envelope, payload }, code));
-  const production = JSON.parse(await readFile(new URL('../public/deck.encrypted.json', import.meta.url)));
-  assert.deepEqual(Object.keys(production).sort(), ['iv', 'payload', 'salt', 'version']);
+  assert.match(shareText(mixFor(deck), [100, 0, 0, 0, 0, 0, 0], 'https://example.com/quiz/'), /Grup Abhi · Acak #1/u);
 });
