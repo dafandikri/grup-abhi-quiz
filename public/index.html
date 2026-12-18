@@ -10,8 +10,8 @@
   <link rel="canonical" href="https://grup-abhi-quiz.dafandikri.dev/">
   <link rel="icon" href="./favicon.png" type="image/png">
   <link rel="preload" href="./assets/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=3">
-  <script type="module" src="./entry.mjs"></script>
+  <link rel="stylesheet" href="./styles.css?v=4">
+  <script type="module" src="./entry.mjs?v=4"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -218,40 +218,38 @@
   </main>
 
   <dialog id="modes-dialog" class="dialog" aria-labelledby="modes-title">
-    <header class="dialog-header"><h2 id="modes-title">Mode lain</h2>
+    <header class="dialog-header">
+      <button type="button" class="icon-button" id="modes-back" aria-label="Kembali ke mode lain" hidden>
+        <svg class="icon"><use href="#i-arrow"/></svg>
+      </button>
+      <h2 id="modes-title">Mode lain</h2>
       <form method="dialog"><button class="icon-button" aria-label="Tutup"><svg class="icon"><use href="#i-close"/></svg></button></form>
     </header>
-      <div class="mode-grid">
-        <button class="panel mode-card chat-mode" id="play-chat-daily" type="button" hidden>
-          <span class="tile-icon"><svg class="icon"><use href="#i-clock"/></svg></span>
-          <span class="mode-copy"><strong>LINE × Discord</strong><small id="chat-day-status"></small></span>
-          <svg class="icon mode-arrow"><use href="#i-arrow"/></svg>
-        </button>
-        <button class="panel mode-card" id="play-chat" type="button" hidden>
-          <span class="tile-icon"><svg class="icon"><use href="#i-chat"/></svg></span>
-          <span class="mode-copy"><strong>Tebak Chat</strong><small id="chat-description"></small></span>
-          <svg class="icon mode-arrow"><use href="#i-arrow"/></svg>
-        </button>
-        <button class="panel mode-card" id="play-pair" type="button" hidden>
-          <span class="tile-icon tile-gold"><svg class="icon"><use href="#i-pair"/></svg></span>
-          <span class="mode-copy"><strong>Duel satu HP</strong><small id="pair-info">Dua pemain · Tebak bergantian</small></span>
-          <svg class="icon mode-arrow"><use href="#i-arrow"/></svg>
-        </button>
-        <details id="set-picker" class="panel set-picker" hidden>
-          <summary id="set-label">Pilih set</summary>
-          <div id="set-list"></div>
-        </details>
-        <button class="panel mode-card" id="play-mix" type="button">
-          <span class="tile-icon tile-violet"><svg class="icon"><use href="#i-shuffle"/></svg></span>
-          <span class="mode-copy"><strong id="mix-label">Main acak</strong><small id="mix-description">Set soal baru setiap main.</small></span>
-          <svg class="icon mode-arrow"><use href="#i-arrow"/></svg>
-        </button>
-      </div>
-      <div class="home-foot">
-        <button class="button button-ghost" id="home-guide" type="button">Cara main</button>
-        <button class="button button-ghost" id="invite-link" type="button">Bagikan undangan</button>
-        <span id="invite-feedback" role="status" hidden></span>
-      </div>
+    <div id="mode-list">
+      <button class="mode-option" id="play-chat-daily" type="button">
+        <svg class="icon"><use href="#i-clock"/></svg>
+        <span><strong>LINE × Discord</strong><small id="chat-day-status"></small></span>
+      </button>
+      <button class="mode-option" id="choose-chat" type="button">
+        <svg class="icon"><use href="#i-chat"/></svg>
+        <span><strong>Tebak Chat</strong><small id="set-summary"></small></span>
+      </button>
+      <button class="mode-option" id="play-mix" type="button">
+        <svg class="icon"><use href="#i-shuffle"/></svg>
+        <span><strong id="mix-label">Main acak</strong><small id="mix-description"></small></span>
+      </button>
+      <button class="mode-option" id="play-pair" type="button">
+        <svg class="icon"><use href="#i-pair"/></svg>
+        <span><strong>Duel satu HP</strong><small id="pair-info"></small></span>
+      </button>
+    </div>
+    <div id="set-picker" hidden>
+      <button class="button button-primary" id="play-chat" type="button">
+        <span id="chat-description"></span><svg class="icon"><use href="#i-arrow"/></svg>
+      </button>
+      <p id="set-label"></p>
+      <div id="set-list"></div>
+    </div>
   </dialog>
 
   <dialog id="guide-dialog" class="dialog" aria-labelledby="guide-title">
@@ -275,6 +273,11 @@
     <label class="setting"><span><strong>Efek suara</strong><small>Bunyi jawaban, hitung mundur, dan hasil.</small></span><input id="pref-effects" type="checkbox"></label>
     <label class="setting" id="untimed-setting" hidden><span><strong>Acak tanpa timer</strong><small>Berlaku mulai ronde berikutnya.</small></span><input id="pref-untimed" type="checkbox"></label>
     <p id="settings-clock-note" class="field-hint" hidden>Waktu ronde tetap berjalan saat pengaturan terbuka.</p>
+    <div class="settings-links">
+      <button class="button button-ghost" id="home-guide" type="button">Cara main</button>
+      <button class="button button-ghost" id="invite-link" type="button" hidden>Bagikan undangan</button>
+    </div>
+    <p id="invite-feedback" role="status" hidden></p>
     <button id="lock-game" class="button button-secondary" type="button" hidden>Kunci kuis di tab ini</button>
   </dialog>
 

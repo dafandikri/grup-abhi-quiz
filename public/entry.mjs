@@ -14,5 +14,5 @@ if (group === 'babi') {
   document.querySelector('.site-footer span').textContent = 'Grup Abhi × Grup Babi';
   document.getElementById('brand').addEventListener('click', () => location.assign('?group=abhi'));
 } else {
-  await import('./app.js?v=3');
+  await import('./app.js?v=4');
 }

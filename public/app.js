@@ -121,7 +121,7 @@ function setView(next, moveFocus = true) {
   $('nav-home').textContent = !deck ? 'Kembali' : 'Lobi';
   $('groups').hidden = !['access', 'home'].includes(next);
   for (const name of views) $('view-' + name).hidden = name !== next;
-  for (const id of ['nav-home', 'nav-archive', 'lock-game', 'untimed-setting']) $(id).hidden = !deck;
+  for (const id of ['lock-game', 'untimed-setting', 'invite-link']) $(id).hidden = !deck;
   $('nav-home').hidden = next === 'home' || next === 'access';
   $('nav-archive').hidden = !deck || next === 'archive';
   if (deck?.setsOnly) {
@@ -218,8 +218,7 @@ function nextChat() {
 }
 
 function renderSets(chat) {
-  const picker = $('set-picker');
-  picker.hidden = !chat;
+  $('choose-chat').hidden = !chat;
   if (!chat) return;
   const count = chatSetCount(deck);
   const latest = latestSet(count);
@@ -232,12 +231,15 @@ function renderSets(chat) {
     const button = make('button', 'set-row');
     button.type = 'button';
     const score = done && scoresFor(item, saved).reduce((a, b) => a + b, 0);
-    const status = done ? score + '/700' : saved ? 'Lanjut R' + (saved.index + 1) : 'Main';
+    const status = done ? score + '/700' : saved ? 'Ronde ' + (saved.index + 1) : '';
     button.append(make('span', '', '#' + item.number), make('strong', '', item.title ?? 'Tebak Chat'), make('span', '', status));
     button.addEventListener('click', () => enter(item, saved));
     return button;
   }));
   $('set-label').textContent = `Pilih set · ${completed}/${count} selesai`;
+  $('set-summary').textContent = chat.saved
+    ? `Lanjut set #${chat.item.number} · Ronde ${chat.saved.index + 1}/7`
+    : completed === count ? 'Semua set selesai · Main lagi' : 'Pilih set obrolan favorit lo';
 }
 
 function startChat() {
@@ -262,11 +264,11 @@ function showHome(moveFocus = true) {
   $('play-pair').hidden = !chat;
   $('pair-info').textContent = pair && pair.phase !== 'done'
     ? `Lanjut ronde ${pairStatus(chatEdition(deck, pair.number), pair).index + 1}/7`
-    : 'Dua pemain · Tebak bergantian';
+    : 'Jawab bergantian sama teman';
   $('play-chat').hidden = !chat || deck.setsOnly === true;
   if (chat) $('chat-description').textContent = chat.saved
     ? `Lanjut set #${chat.item.number} · Ronde ${chat.saved.index + 1}/7`
-    : `Set #${chat.item.number} · ${chat.item.title ?? 'Tanpa timer'}`;
+    : `Mulai set #${chat.item.number} · ${chat.item.title ?? 'Tebak Chat'}`;
   const item = todayEdition();
   const saved = savedDaily(item);
   const dailyChat = dailyChatFor(deck, item.date);
@@ -278,12 +280,11 @@ function showHome(moveFocus = true) {
       : progress ? `Lanjut ronde ${progress.index + 1}/7 · Tanpa timer` : '7 soal hari ini · Tanpa timer';
   }
   const complete = saved?.index === item.questions.length;
-  const resume = Boolean(activeMix());
+  const resume = activeMix();
   $('home-edition').textContent = editionLabel(item);
   $('home-date').textContent = dateLabel(item.date);
   $('start-label').textContent = complete ? 'Lihat skorku' : saved ? `Lanjut ronde ${saved.index + 1}` : 'Mulai main';
-  $('mix-label').textContent = resume ? 'Lanjut mode acak' : 'Main acak';
-  $('mix-description').textContent = resume ? 'Lanjut dari ronde terakhir.' : 'Set soal baru setiap main.';
+  $('mix-description').textContent = resume ? `Lanjut ronde ${resume.saved.index + 1}/7` : '7 soal kejutan';
   const results = saved ? scoresFor(item, saved) : [];
   const total = results.reduce((sum, points) => sum + points, 0);
   message('home-status', saved ? total + '/700 poin' : '');
@@ -850,16 +851,40 @@ $('replay-result').addEventListener('click', () => {
   startMix();
 });
 for (const id of ['brand', 'nav-home', 'result-home', 'archive-back']) $(id).addEventListener('click', () => showHome());
+const modes = $('modes-dialog');
+function showModePage(sets) {
+  $('modes-title').textContent = sets ? 'Tebak Chat' : 'Mode lain';
+  $('modes-back').hidden = !sets;
+  $('mode-list').hidden = sets;
+  $('set-picker').hidden = !sets;
+  modes.scrollTop = 0;
+  if (modes.open) focus($(sets ? 'play-chat' : 'choose-chat'));
+}
+
 $('open-modes').addEventListener('click', () => {
-  const menu = $('modes-dialog');
-  menu.showModal();
-  menu.scrollTop = 0;
+  showModePage(false);
+  modes.showModal();
+  modes.scrollTop = 0;
+});
+$('choose-chat').addEventListener('click', () => showModePage(true));
+$('modes-back').addEventListener('click', () => showModePage(false));
+modes.addEventListener('cancel', event => {
+  if ($('set-picker').hidden) return;
+  event.preventDefault();
+  showModePage(false);
+});
+modes.addEventListener('click', event => {
+  if (event.target !== modes) return;
+  const box = modes.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right ||
+      event.clientY < box.top || event.clientY > box.bottom) modes.close();
 });
 $('nav-archive').addEventListener('click', () => showArchive());
 for (const id of ['access-guide', 'home-guide']) $(id).addEventListener('click', () => $('guide-dialog').showModal());
 $('open-settings').addEventListener('click', () => {
   const state = view === 'round' ? clock(currentRound()) : null;
   $('settings-clock-note').hidden = !state || state.phase === 'idle' || state.time === null;
+  message('invite-feedback', '');
   $('settings-dialog').showModal();
 });
 $('lock-game').addEventListener('click', () => {
@@ -871,7 +896,7 @@ $('lock-game').addEventListener('click', () => {
   duel = duelRun = undefined;
   write('sessionStorage', duelKey, null);
   write('sessionStorage', inviteKey, null);
-  for (const id of ['pair-board', 'pair-content', 'pair-stage-label', 'pair-title', 'pair-info', 'set-list', 'chat-choices', 'round-prompt', 'round-clue', 'round-feedback', 'round-reveal', 'candidate-options', 'result-review', 'archive-list']) {
+  for (const id of ['pair-board', 'pair-content', 'pair-stage-label', 'pair-title', 'pair-info', 'chat-description', 'set-summary', 'set-list', 'chat-choices', 'round-prompt', 'round-clue', 'round-feedback', 'round-reveal', 'candidate-options', 'result-review', 'archive-list']) {
     $(id).replaceChildren();
   }
   $('copy-text').value = '';
