@@ -40,7 +40,7 @@ export function gradeAnswers(question) {
   });
 }
 
-export function prepareDeck({ startDate, questions } = {}) {
+export function prepareDeck({ startDate, questions, setsOnly = false } = {}) {
   const startTime = Date.parse(startDate);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !Number.isFinite(startTime) || today(startTime) !== startDate) {
     throw new Error('Use a valid ISO start date.');
@@ -48,6 +48,7 @@ export function prepareDeck({ startDate, questions } = {}) {
   if (!Array.isArray(questions)) throw new Error('Expected an array of quiz questions.');
   const ids = new Set();
   const launchRounds = new Set();
+  let chatCount = 0;
   const pools = { single: [], rank: [] };
   const text = value => typeof value === 'string' && Boolean(value.trim());
 
@@ -87,15 +88,42 @@ export function prepareDeck({ startDate, questions } = {}) {
         : { label: answer.label, aliases };
     });
     const entry = { id, type, prompt, reveal, category };
+    if (question.sourceUrl !== undefined) {
+      if (!source || !text(question.sourceUrl) || new URL(question.sourceUrl).protocol !== 'https:') {
+        throw new Error(`Invalid source link: ${id}`);
+      }
+      entry.sourceUrl = question.sourceUrl;
+    }
     if (clue) entry.clue = clue;
     if (source) entry.source = source;
     if (launchRound !== undefined) entry.launchRound = launchRound;
     if (type === 'rank') entry.answers = clean;
     else entry.answer = clean[0];
+    if (question.choices !== undefined) {
+      const { choices } = question;
+      if (type !== 'single' || launchRound !== undefined || !Array.isArray(choices)
+        || choices.length !== 4 || !choices.includes(entry.answer.label)
+        || choices.some(value => !text(value) || value !== value.trim() || value.length > 120 || !normalize(value))
+        || new Set(choices.map(normalize)).size !== choices.length) {
+        throw new Error(`Invalid chat choices: ${id}`);
+      }
+      if (question.setTitle !== undefined) {
+        if (!text(question.setTitle)) throw new Error(`Invalid set title: ${id}`);
+        entry.setTitle = question.setTitle;
+      }
+      if (question.crossPlatform === true) entry.crossPlatform = true;
+      entry.choices = [...choices];
+      chatCount++;
+    }
     pools[type].push(entry);
   }
 
-  if (pools.single.length < 4 || pools.rank.length < 3) throw new Error('Need at least four single and three rank questions.');
+  if (chatCount % ROUNDS) throw new Error("Chat sets must have seven rounds.");
+  if (setsOnly === true) {
+    if (!chatCount || chatCount !== questions.length) throw new Error('Expected only complete choice sets.');
+    return { startDate, questions: pools.single, setsOnly: true };
+  }
+  if (pools.single.length - chatCount < 4 || pools.rank.length < 3) throw new Error('Need at least four single and three rank questions.');
   return { startDate, questions: [...pools.single, ...pools.rank] };
 }
 
@@ -104,10 +132,15 @@ function catalogFor(deck) {
   if (cached) return cached;
 
   const byId = new Map();
+  const chat = [];
   const pools = { single: [], rank: [] };
   const launch = new Map();
   for (const question of deck.questions) {
     const graded = { ...question, answers: gradeAnswers(question) };
+    if (graded.choices) {
+      chat.push(graded);
+      continue;
+    }
     matchers.set(graded, createAnswerMatcher(graded.answers));
     byId.set(graded.id, graded);
     pools[graded.type].push(graded);
@@ -124,9 +157,50 @@ function catalogFor(deck) {
       pools[type] = [...opening, ...remaining];
     }
   }
-  const catalog = { byId, pools };
+  const catalog = { byId, pools, chat };
   catalogs.set(deck, catalog);
   return catalog;
+}
+
+export function chatSetCount(deck) {
+  return catalogFor(deck).chat.length / ROUNDS;
+}
+
+export function chatEdition(deck, number = 1) {
+  const { chat } = catalogFor(deck);
+  if (!chat.length || !Number.isSafeInteger(number) || number < 1) return null;
+  const offset = ((number - 1) % (chat.length / ROUNDS)) * ROUNDS;
+  const questions = chat.slice(offset, offset + ROUNDS);
+  return { kind: 'chat', number, questions, title: questions[0].setTitle, signature: 'chat:' + number + ':' + questions.map(q => q.id).join(',') };
+}
+
+export function dailyChatFor(deck, date) {
+  const number = dayNumber(deck.startDate, date);
+  if (deck.setsOnly || !Number.isSafeInteger(number) || number < 1 || dateOffset(date, 0) !== date) return null;
+  const { chat } = catalogFor(deck);
+  const ordered = [...chat].sort((a, b) => hash(a.id) - hash(b.id) || a.id.localeCompare(b.id));
+  const cross = ordered.filter(q => q.crossPlatform);
+  if (!cross.length) return null;
+  const line = ordered.filter(q => !q.crossPlatform);
+  const cycle = Math.floor((number - 1) * ROUNDS / chat.length);
+  const start = (number - 1) * ROUNDS % chat.length;
+  // Spread both pools proportionally. Shift one pool each cycle to change the pairings.
+  const quota = i => Math.ceil(i * cross.length / chat.length);
+  const questions = Array.from({ length: ROUNDS }, (_, offset) => {
+    const i = start + offset;
+    const used = quota(i);
+    if (quota(i + 1) === used) return line[i - used];
+    return cross[(used + cycle) % cross.length];
+  });
+  const signature = 'daily-chat:' + date + ':' + questions.map(q => q.id).join(',');
+  return { kind: 'daily-chat', date, number, questions, title: 'LINE × Discord', signature };
+}
+
+export function sharedDailyChat(deck, fragment, current = today()) {
+  const match = /^#harian=([0-9]{4}-[0-9]{2}-[0-9]{2})[.]([0-9]+)$/.exec(fragment);
+  if (!match || match[1] > current || match[1] < dateOffset(current, -30)) return null;
+  const item = dailyChatFor(deck, match[1]);
+  return item && String(hash(item.signature)) === match[2] ? item : null;
 }
 
 export function editionFor(deck, date) {
@@ -207,9 +281,12 @@ export function restoreRun(edition, saved) {
     const guesses = [...inputs];
     if (guesses.some(guess => typeof guess !== 'string' || guess.length > 120 || !normalize(guess))) return null;
 
+    const choices = edition.questions[slot].choices;
+    if (choices && guesses.some(value => !choices.includes(value))) return null;
     const started = roundStart !== null;
     if (started && (!Number.isSafeInteger(roundStart) || roundStart < 0)) return null;
-    if (untimed !== undefined && (untimed !== true || edition.kind !== 'mix' || !started || end === 'expired')) return null;
+    if (choices && started && !untimed) return null;
+    if (untimed !== undefined && (untimed !== true || !['mix', 'chat', 'daily-chat'].includes(edition.kind) || !started || end === 'expired')) return null;
     if ((slot < index && !end) || (slot > index && started) || (!started && (end || guesses.length))) return null;
     if ((end === 'submitted' && !guesses.length) || (!end && guesses.length >= attempts)) return null;
     clean.push({ guesses, end, roundStart, ...(untimed && { untimed }) });
@@ -232,6 +309,9 @@ export function clock(round, now = Date.now()) {
 }
 
 export function evaluate(question, input) {
+  if (question.choices) {
+    return { raw: input, answer: question.answers.find(answer => answer.label === input) ?? null, correction: false };
+  }
   const matcher = matchers.get(question);
   const result = matcher ? matcher(input) : matchAnswer(input, question.answers);
   return { raw: input, answer: result?.answer ?? null, correction: result?.correction ?? false };
@@ -245,6 +325,7 @@ export function submitGuess(question, round, input, now = Date.now()) {
   if (clock(round, now).phase !== 'answer') return 'unavailable';
   const raw = input.trim().slice(0, 120);
   const key = normalize(raw);
+  if (question.choices && !question.choices.includes(raw)) return 'unavailable';
   if (!key) return 'blank';
   const incoming = evaluate(question, raw);
   const existing = guessesFor(question, round);
@@ -264,9 +345,27 @@ export function scoresFor(edition, run) {
   return run.rounds.map((round, index) => scoreFor(edition.questions[index], round));
 }
 
-export function shareText(edition, scores, url) {
+export function challengeFor(deck, fragment) {
+  const code = new URLSearchParams(fragment.replace(/^#/, '')).get('duel');
+  const match = /^(\d{1,16})\.([0-7])\.(\d{1,10})$/.exec(code);
+  if (!match) return null;
+  const item = chatEdition(deck, Number(match[1]));
+  if (!item || String(hash(item.signature)) !== match[3]) return null;
+  return { ...item, target: Number(match[2]) * 100 };
+}
+
+export function shareText(edition, scores, url, group = 'Grup Abhi') {
+  if (edition.kind === 'chat') {
+    const code = [edition.number, scores.filter(Boolean).length, hash(edition.signature)].join('.');
+    url = url.split('#')[0] + '#duel=' + code;
+  }
+  if (edition.kind === 'daily-chat') {
+    url = url.split('#')[0] + '#harian=' + edition.date + '.' + hash(edition.signature);
+  }
   const symbols = ['⬛', '🟦', '🟦', '🟩', '🟨', '🟧', '🟪'];
   const trail = scores.map(score => symbols[SCORES.indexOf(score) + 1]).join('');
-  const label = edition.kind === 'mix' ? `Grup Abhi · Acak #${edition.number}` : `Grup Abhi #${edition.number}`;
+  const label = edition.kind === 'daily-chat' ? `${group} · LINE × Discord #${edition.number}`
+    : edition.kind === 'chat' ? `${group} · Tebak Chat #${edition.number}`
+    : edition.kind === 'mix' ? `${group} · Acak #${edition.number}` : `${group} #${edition.number}`;
   return `${label} · ${scores.reduce((sum, score) => sum + score, 0)}/${MAX_SCORE}\n${trail}\n${url}`;
 }

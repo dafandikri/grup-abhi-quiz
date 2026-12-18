@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  beginRound, clock, dateOffset, editionFor, gradeAnswers, MAX_SCORE, mixFor, newRun, prepareDeck,
+  beginRound, dailyChatFor, sharedDailyChat, challengeFor, chatEdition, chatSetCount, clock, dateOffset, editionFor, gradeAnswers, MAX_SCORE, mixFor, newRun, prepareDeck,
   restoreMix, restoreRun, scoreFor, shareText, submitGuess, today,
 } from '../public/game.mjs';
 import { matchAnswer, PREVIEW_MS, ROUND_MS } from '../public/openkrillion-rules.mjs';
@@ -151,4 +151,124 @@ test('sharing contains only the edition, scores, symbols, and play URL', () => {
   assert.ok(text.endsWith('https://example.com/quiz/'));
   assert.ok(!text.includes('Tebak'));
   assert.match(shareText(mixFor(deck), [100, 0, 0, 0, 0, 0, 0], 'https://example.com/quiz/'), /Grup Abhi · Acak #1/u);
+});
+
+const chatQuestions = Array.from({ length: 14 }, (_, i) => ({
+  ...makeQuestion('single', i + 20), choices: [exact.label, 'Jagung bakarr', 'Tahu', 'Tempe'],
+}));
+const withChat = extra => prepareDeck({ startDate: date, questions: [...questions, ...extra] });
+
+test('chat sets rotate independently, preserve daily and shuffle schedules and share no answers', () => {
+  const expanded = withChat(chatQuestions);
+  assert.equal(chatEdition(deck), null);
+  assert.equal(editionFor(expanded, date).signature, editionFor(deck, date).signature);
+  assert.equal(mixFor(expanded).signature, mixFor(deck).signature);
+  const first = chatEdition(expanded);
+  const second = chatEdition(expanded, 2);
+  assert.equal(new Set([...first.questions, ...second.questions]).size, 14);
+  assert.deepEqual(chatEdition(expanded, 3).questions, first.questions);
+  const share = shareText(second, [0, 0, 0, 0, 100, 100, 100], 'link');
+  assert.match(share, /Tebak Chat #2.*300\/700/);
+  assert.doesNotMatch(share, /Jagung|Tempe/);
+});
+
+test('chat choices are exact, untimed, restorable, and restricted to the four offered choices', () => {
+  const item = chatEdition(withChat(chatQuestions));
+  const run = newRun(item);
+  const q = item.questions[0];
+  const round = run.rounds[0];
+  beginRound(round, 1000, { previewMs: 0, untimed: true });
+  assert.equal(submitGuess(q, round, 'Other', 90000), 'unavailable');
+  assert.equal(submitGuess(q, round, q.choices[1], 90000), 'miss');
+  assert.equal(scoreFor(q, round), 0);
+  assert.deepEqual(restoreRun(item, run), run);
+  round.guesses[0] = 'Other';
+  assert.equal(restoreRun(item, run), null);
+  assert.throws(() => withChat(chatQuestions.slice(1)));
+  assert.throws(() => withChat([{ ...chatQuestions[0], choices: ['x','y','z','w'] }, ...chatQuestions.slice(1)]));
+});
+
+test('duel links reproduce the same questions and target without an invite or answer key', () => {
+  const expanded = withChat(chatQuestions);
+  const item = chatEdition(expanded, 2);
+  const text = shareText(item, [100, 100, 0, 0, 0, 0, 0], 'https://example.org/#undangan=private');
+  const fragment = new URL(text.split('\n').at(-1)).hash;
+  assert.match(fragment, /^#duel=2\.2\.\d+$/);
+  const duel = challengeFor(expanded, fragment);
+  assert.deepEqual(duel.questions, item.questions);
+  assert.equal(duel.target, 200);
+  assert.equal(challengeFor(expanded, fragment.replace('2.2.', '2.9.')), null);
+  assert.equal(challengeFor(deck, fragment), null);
+  assert.equal(challengeFor(withChat([...chatQuestions].reverse()), fragment), null);
+});
+
+test('set picker gets the right number and title for each cycle', () => {
+  const named = chatQuestions.map((q, i) => ({ ...q, setTitle: i < 7 ? 'Set A' : 'Set B' }));
+  const expanded = withChat(named);
+  assert.equal(chatSetCount(deck), 0);
+  assert.equal(chatSetCount(expanded), 2);
+  assert.equal(chatEdition(expanded, 2).title, 'Set B');
+  assert.equal(chatEdition(expanded, 3).title, 'Set A');
+  assert.throws(() => withChat([{ ...named[0], setTitle: ' ' }, ...named.slice(1)]));
+});
+
+test('sets-only group supports sourced questions and group-specific challenge links', () => {
+  const sourceUrl = 'https://example.org/course';
+  const sets = chatQuestions.slice(0,7).map(q => ({ ...q, source: 'Course', sourceUrl }));
+  const prepare = questions => prepareDeck({ startDate: date, setsOnly: true, questions });
+  const campus = prepare(sets);
+  assert.deepEqual(prepareDeck(campus), campus);
+  assert.throws(() => prepare([]));
+  assert.throws(() => prepare([...sets, ...questions]));
+  assert.throws(() => prepare(sets.map(q => ({ ...q, sourceUrl: 'javascript:alert(0)' }))));
+  const item = chatEdition(campus);
+  assert.equal(item.questions[0].sourceUrl, sourceUrl);
+  const shared = shareText(item, [0,0,0,0,0,0,100], 'https://example.org/?group=babi', 'Grup Babi');
+  assert.match(shared, /^Grup Babi/);
+  assert.match(shared, /group=babi#duel=/);
+  assert.equal(challengeFor(deck, new URL(shared.split('\n').at(-1)).hash), null);
+});
+
+test('daily chat covers both archives evenly without repeating questions in a cycle', () => {
+  const cards = Array.from({ length: 63 }, (_, i) => ({
+    ...chatQuestions[0], id: 'card-' + i, crossPlatform: i < 35,
+  }));
+  const expanded = withChat(cards);
+  const reversed = withChat([...cards].reverse());
+  let previous = [];
+  for (let cycle = 0; cycle < 3; cycle++) {
+    const seen = new Set();
+    for (let day = 0; day < 9; day++) {
+      const when = dateOffset(date, cycle * 9 + day);
+      const item = dailyChatFor(expanded, when);
+      assert.equal(item.signature, dailyChatFor(reversed, when).signature);
+      assert.equal(item.questions.length, 7);
+      assert.ok([3, 4].includes(item.questions.filter(q => q.crossPlatform).length));
+      const ids = item.questions.map(q => q.id);
+      assert.ok(ids.every(id => !previous.includes(id)));
+      ids.forEach(id => seen.add(id));
+      previous = ids;
+    }
+    assert.equal(seen.size, 63);
+  }
+  assert.equal(dailyChatFor(deck, date), null);
+  assert.equal(dailyChatFor(expanded, dateOffset(date, -1)), null);
+  assert.equal(dailyChatFor({ ...expanded, setsOnly: true }, date), null);
+});
+
+test('daily chat saves are independent and links expire with the archive', () => {
+  const expanded = withChat(chatQuestions.map(q => ({ ...q, crossPlatform: true })));
+  const item = dailyChatFor(expanded, date);
+  const run = newRun(item);
+  beginRound(run.rounds[0], 1000, { previewMs: 0, untimed: true });
+  assert.deepEqual(restoreRun(item, run), run);
+  assert.equal(restoreRun(editionFor(expanded, date), run), null);
+  assert.equal(restoreRun(chatEdition(expanded), run), null);
+  const share = shareText(item, Array(7).fill(100), 'https://example.org/#undangan=secret');
+  assert.match(share, /LINE × Discord #1.*700\/700/);
+  assert.doesNotMatch(share, /secret|Jagung|Tempe/);
+  const fragment = new URL(share.split('\n').at(-1)).hash;
+  assert.equal(sharedDailyChat(expanded, fragment, dateOffset(date, 30)).signature, item.signature);
+  for (const offset of [-1, 31]) assert.equal(sharedDailyChat(expanded, fragment, dateOffset(date, offset)), null);
+  assert.equal(sharedDailyChat(expanded, fragment + '0', date), null);
 });

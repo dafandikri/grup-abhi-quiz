@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#100d17">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="description" content="Kuis Grup Abhi. Tujuh ronde dari arsip chat dan lelucon yang masih hidup.">
+  <meta name="description" content="Pilih Grup Abhi atau Grup Babi. Tujuh ronde, satu tantangan.">
   <title>Grup Abhi · Kuis Anak Grup</title>
   <link rel="canonical" href="https://grup-abhi-quiz.dafandikri.dev/">
   <link rel="icon" href="./favicon.png" type="image/png">
@@ -17,6 +17,7 @@
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4zM8 10h.01M12 10h.01M16 10h.01"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-pair" viewBox="0 0 24 24"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><path d="M2 20v-3a5 5 0 0 1 10 0v3m0 0v-3a5 5 0 0 1 10 0v3"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></symbol>
     <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h3c4 0 6 10 10 10h3m-4-4 4 4-4 4M4 17h3c1.4 0 2.5-1.2 3.5-2.8M14 9.4C15 8 16 7 17 7h3m-4-4 4 4-4 4"/></symbol>
     <symbol id="i-archive" viewBox="0 0 24 24"><path d="M4 9h16v11H4zM3 4h18v5H3zM10 13h4"/></symbol>
@@ -49,11 +50,15 @@
 
   <main id="game" class="shell">
     <noscript><p class="error">Aktifkan JavaScript untuk main.</p></noscript>
+    <nav id="groups" aria-label="Pilih grup">
+      <a id="group-abhi" href="?group=abhi">Grup Abhi</a>
+      <a id="group-babi" href="?group=babi">Grup Babi</a>
+    </nav>
     <section id="view-access" aria-labelledby="access-title">
       <div class="lobby-hero">
         <div class="hero-copy">
           <p class="eyebrow"><span class="signal"></span> KUIS ANAK GRUP</p>
-          <h1 class="display" id="access-title">GRUP<br><em>ABHI<span>.</span></em></h1>
+          <h1 class="display" id="access-title">GRUP<br><em><b id="group-name">ABHI</b><span>.</span></em></h1>
           <p class="hero-lede">Seberapa hafal lo sama isi chat?</p>
           <button class="button button-primary" id="jump-invite" type="button">
             Masuk pakai kode <svg class="icon"><use href="#i-arrow"/></svg>
@@ -90,6 +95,11 @@
     </section>
 
     <section id="view-home" aria-labelledby="home-title" hidden>
+      <button class="panel mode-card duel" id="play-duel" type="button" hidden>
+        <span class="tile-icon tile-gold"><svg class="icon"><use href="#i-play"/></svg></span>
+        <span class="mode-copy"><strong id="duel-title"></strong><small id="duel-subtitle"></small></span>
+        <svg class="icon mode-arrow"><use href="#i-arrow"/></svg>
+      </button>
       <div class="lobby-hero">
         <div class="hero-copy">
           <p class="eyebrow"><span class="signal"></span> KUIS HARIAN <span class="line-mark"></span> <span id="home-edition"></span></p>
@@ -102,6 +112,25 @@
         </div>
       </div>
       <div class="mode-grid">
+        <button class="panel mode-card chat-mode" id="play-chat-daily" type="button" hidden>
+          <span class="tile-icon"><svg class="icon"><use href="#i-clock"/></svg></span>
+          <span class="mode-copy"><strong>LINE × Discord</strong><small id="chat-day-status"></small></span>
+          <svg class="icon mode-arrow"><use href="#i-arrow"/></svg>
+        </button>
+        <button class="panel mode-card" id="play-chat" type="button" hidden>
+          <span class="tile-icon"><svg class="icon"><use href="#i-chat"/></svg></span>
+          <span class="mode-copy"><strong>Tebak Chat</strong><small id="chat-description"></small></span>
+          <svg class="icon mode-arrow"><use href="#i-arrow"/></svg>
+        </button>
+        <button class="panel mode-card" id="play-pair" type="button" hidden>
+          <span class="tile-icon tile-gold"><svg class="icon"><use href="#i-pair"/></svg></span>
+          <span class="mode-copy"><strong>Duel satu HP</strong><small id="pair-info">Dua pemain · Tebak bergantian</small></span>
+          <svg class="icon mode-arrow"><use href="#i-arrow"/></svg>
+        </button>
+        <details id="set-picker" class="panel set-picker" hidden>
+          <summary id="set-label">Pilih set</summary>
+          <div id="set-list"></div>
+        </details>
         <button class="panel mode-card" id="play-mix" type="button">
           <span class="tile-icon tile-violet"><svg class="icon"><use href="#i-shuffle"/></svg></span>
           <span class="mode-copy"><strong id="mix-label">Main acak</strong><small id="mix-description">Set soal baru setiap main.</small></span>
@@ -118,6 +147,16 @@
         <button class="button button-ghost" id="invite-link" type="button">Bagikan undangan</button>
         <span id="invite-feedback" role="status" hidden></span>
       </div>
+    </section>
+
+    <section id="view-pair" class="inner-shell" aria-labelledby="pair-title" hidden>
+      <div id="pair-board"></div>
+      <article class="panel pair-stage">
+        <p class="eyebrow" id="pair-stage-label"></p>
+        <h1 id="pair-title" tabindex="-1"></h1>
+        <div id="pair-content"></div>
+      </article>
+      <button type="button" id="pair-home" class="button button-ghost">Ke lobi</button>
     </section>
 
     <section id="view-round" class="round-shell" aria-labelledby="round-prompt" hidden>
@@ -151,6 +190,7 @@
           <div id="round-feedback" class="feedback-list" aria-label="Tebakan ronde ini"></div>
           <p id="answer-error" class="error" role="status" hidden></p>
           <div id="play-controls">
+            <div id="chat-choices" role="group" aria-labelledby="round-prompt" hidden></div>
             <form id="answer-form" class="input-row">
               <label for="answer-input" class="sr-only">Jawaban lo</label>
               <input type="text" id="answer-input" placeholder="Ketik jawaban lo…" autocomplete="off" autocorrect="off"
@@ -159,7 +199,7 @@
             </form>
             <div class="round-actions">
               <span id="round-attempts"></span>
-              <button class="button button-ghost" id="round-skip" type="button">Akiri ronde <svg class="icon"><use href="#i-arrow"/></svg></button>
+              <button class="button button-ghost" id="round-skip" type="button">Akhiri ronde <svg class="icon"><use href="#i-arrow"/></svg></button>
             </div>
             <details id="round-candidates" class="candidate-picker" hidden>
               <summary>Lihat pilihan yang dinilai</summary>
@@ -176,7 +216,7 @@
           <span class="tile-icon tile-violet"><svg class="icon"><use href="#i-light"/></svg></span>
           <h2 id="round-side-title"></h2>
           <p id="round-side-detail"></p>
-          <div class="keyboard-hint"><kbd>Enter</kbd> kirim / lanjut</div>
+          <div class="keyboard-hint" id="keyboard-hint"><kbd>Enter</kbd> kirim / lanjut</div>
         </aside>
       </div>
     </section>
@@ -187,6 +227,7 @@
         <h1 id="result-title">Hasil main</h1>
         <div class="big-score"><strong id="result-score"></strong><span id="result-max"></span></div>
         <p class="result-band" id="result-band"></p>
+        <p class="duel-result" id="duel-result" hidden></p>
         <div class="score-grid" id="result-rounds" aria-label="Skor per ronde"></div>
         <div class="result-actions">
           <button id="replay-result" class="button button-primary" type="button">
@@ -209,6 +250,7 @@
         <h1 id="archive-title">Arsip kuis</h1>
         <p>Edisi terbaru selalu ada di lobi. Di sini ada 30 edisi sebelumnya.</p>
       </header>
+      <button class="button button-secondary" type="button" id="archive-switch" hidden></button>
       <div id="archive-list" class="review-list"></div>
       <button class="button button-secondary" id="archive-back" type="button">Ke lobi</button>
     </section>
@@ -221,6 +263,8 @@
     <dl class="guide-rules">
       <div><dt>Tebak tepat</dt><dd>Satu kesempatan. Jawaban benar dapat 100 poin.</dd></div>
       <div><dt>Cari yang langka</dt><dd>Ambil sampai tiga tebakan. Poin tertinggi yang dihitung. Jawaban yang jarang disebut biasanya lebih mahal.</dd></div>
+      <div id="chat-rule"><dt>Tebak Chat</dt><dd>Main LINE × Discord tiap hari atau pilih set sendiri. Sambung obrolan LINE dan Discord, tebak siapa yang ngetik, atau pilih set musik. Pilih satu dari empat jawaban tanpa timer. Pakai tombol 1–4 atau ketuk pilihan lo.</dd></div>
+      <div><dt>Duel satu HP</dt><dd>Pilih set, jawab diam-diam, lalu oper HP. Skor baru muncul setelah dua pemain menjawab. Yang terakhir jawab mulai duluan di ronde berikutnya.</dd></div>
       <div><dt>Pilih ritme lo</dt><dd>Edisi harian punya 25 detik per ronde. Mode acak bisa dimainkan tanpa waktu lewat pengaturan.</dd></div>
     </dl>
   </dialog>
